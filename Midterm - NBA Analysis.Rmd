@@ -1,0 +1,414 @@
+---
+title: "Analysis of Chicago Bulls' Shooting Throughout the 2014-2024 Seasons"
+author: "Shelby Hennlich"
+output:
+  word_document: default
+  pdf_document: default
+  html_document: default
+date: "2025-10-22"
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## Introduction to Data
+
+The data collected for this report shows the Chicago Bulls' play-by-play data over the past eleven seasons (2014-2024). Within this play-by-play data, coordinates for each shot taken were recorded and can therefore be used to make shot charts depicting Chicago Bulls' shooting patterns over the past eleven years.
+
+```{r data_pull, eval = FALSE, echo = FALSE}
+
+#Downloads appropriate libraries needed to pull, filter, and save NBA data under a csv
+library(dplyr) 
+library(hoopR) #package that provides NBA play-by-play data
+
+
+#Function that pulls NBA data from hoopR from only the last 11 seasons and saves as dataframe object (citation for function: https://hoopr.sportsdataverse.org/articles/getting-started-hoopR.html)
+nba_pbp <- hoopR::load_nba_pbp(2014:2024) #pulls play-by-play data for all teams across 2014-2024 seasons
+
+#Filters out nba_pbp data to only show play-by-play information for the Chicago Bulls team during active shooting plays
+bulls_pbp <- nba_pbp %>% filter(team_id == 4, shooting_play) #team ID given to Chicago Bulls in hoopR is 4, shooting_play depicted by boolean with "TRUE" meaning shot was during play
+
+#Pulls filtered Chicago Bulls play-by-play data out of R into a downloadable csv in Excel for ease in data control and less storage space
+write.csv(bulls_pbp, "bulls_pbp.csv", row.names = FALSE)
+
+
+
+```
+
+```{r graphic_creation, echo = FALSE, message = FALSE, warning = FALSE, fig.width = 13, fig.height = 10, out.width = "128%"}
+
+#Downloads appropriate libraries needed to create graphics for each seasons' shot chart and overaly NBA court outline
+library(hoopR) #re-download of hoopR to help with R bugs
+library(ggplot2) #plotting package
+library(BasketballAnalyzeR) #package for NBA court overlay
+library(ggrepel) #package to help with graphics
+library(tidyverse) #package to help with graphics
+
+
+#Creates specific Chicago Bulls red that will be used in graphics (color code citation: https://nbacolors.com/team/chicago-bulls-colors)
+chicago_red <- rgb(red = 206, green = 17, blue = 65, maxColorValue = 255 )
+
+#Inputs downloaded csv of Chicago Bulls created earlier for easier pulling of seasonal data
+bulls_pbp <- read.csv("bulls_pbp.csv")
+
+#Creates function that inputs pre-filtered data for Chicago Bulls from any season range (in this case 2014-2024) and produces a single visual depicting shot charts for each season. NOTE: this function is labelled as "Chicago Bulls Shot Charts" but can be edited to be for any team as long as data is filtered to the correct team ID.
+
+shot_chart_function <- function(data) { #inputs filtered data for specific range of seasons from Chicago Bulls play-by-play data
+  
+#adjusts x-coordinates and y-coordinates of shot points to re-center hoop from (25,0) in hoopR scaling to (0, -42) in drawNBAcourt scaling; translates to hoop being centered 42 ft from half court with 5 additional ft from hoop to baseline; note: translations based dimensions of NBA half-court (50 ft x 94 ft)
+  
+  data_adjusted <- data %>%
+     mutate(x_adjusted = coordinate_x_raw - 25, #translates shot points' raw x_coordinate
+  y_adjusted = coordinate_y_raw - 42) #translates shot points' raw y_coordinate
+  
+#creates plot showing frequency of shots in hex-density and actual location of shots and whether they are missed or made for each season specified in data input
+  
+  plot <- ggplot(data_adjusted, aes(x_adjusted, y_adjusted, color = scoring_play)) + #inputs seasonal data into ggplot and creates categories for "missed" or "made" shot based on shooting_play boolean (TRUE or FALSE)
+    
+geom_hex(binwidth = c(4,4), color = "grey", linewidth = 0.01) + #creates a hex-density plot of shot frequency to reduce overplotting and help with graphic visibility; binwidth of (4,4) given to seperate shooting frequency into 4ft areas, color and linewdith values used to help with clarity of hexes
+    
+coord_fixed(xlim = c(-25,25), ylim = c(-50,0)) +  #fixes coordinates to only show shots taken and shot frequency from baseline to half-court to create clearer but still representive shot chart of Chicago Bulls without unnecessary outliers
+    
+scale_fill_gradientn(colors = c( chicago_red, "white"), name = "Frequency of Shots") + #creates a gradient of shot frequency for hex-density, with Chicago Bulls' red representing lower shot frequency and light colors up to white representing higher shot frequency, and creates legend for "Frequency"
+    
+geom_point(alpha = 0.35, size = 1, position = "jitter") + #plots actual shot points on top of hexes; jitter value allows for less overplotting and clear visual of shot points, size and alpha values used to help with opacity and overall clarity of points in order to see "hot spots" on top of hex-densities
+    
+theme_minimal() + labs(title = "Chicago Bulls Shot Chart",
+  x = "Width of NBA Court (ft.)",
+  y = "Length of NBA Half-Court (ft.)",
+  color = "Shot Result"
+) + theme(plot.title = element_text(size = 15)) + #adds labels to graphic, creates legend for "Shot Result, adds minimal theme for clearer graphic, and changes size of graphic title
+    
+scale_color_manual(values = c("FALSE" = "lightgrey", "TRUE" = "black"), labels = c("FALSE" = "Missed", "TRUE" = "Made")) + #creates color-assignment to shot points based on whether they were "missed" or "made" using other two Chicago Bulls colors: black and white (grey so it is more clearly seen); adds labels to legends to show "missed" or "made" categories
+    
+facet_wrap(~season, ncol = 4) #wraps the produced graphics for each season into one clear visual
+ 
+
+drawNBAcourt(plot, full = FALSE, size = 0.9) #overlays NBA half-court on top of graphic for each season; is already scaled to graphic from previous x and y-coordinate adjustments; size value is used to make the NBA court outline visible but not too thin or thick where it is covering up or covered by shot points
+}
+
+#shows final visual of all shot charts of Chicago Bulls from 2014-2024 seasons by calling shot_chart_function
+shot_chart_function(bulls_pbp)
+
+```
+
+```{r old_code, echo = FALSE, eval = FALSE}
+
+#This code chunk simply shows the individual development of each graph in order to show how the function was built. This work is unneeded but a good way to check how the function is individually applied to each season and is a way to check individual year's graphics. As this code repeats the steps of the shot_chart_function, comments are not included and can see in shot_chart_function code
+
+#PLOT 2015
+data_2015 <- bulls_pbp %>% filter(season == 2015)
+
+x_adjusted_2015 <- data_2015$coordinate_x_raw - 25
+y_adjusted_2015 <- data_2015$coordinate_y_raw - 42
+
+plot_2015 <- ggplot(data_2015, aes(x_adjusted, y_adjusted, color = scoring_play)) + 
+  geom_hex(binwidth = c(4,4), color = "grey", linewidth = 0.01) + coord_fixed(xlim = c(-25,25), ylim = c(-50,0)) +  scale_fill_gradientn(colors = c( chicago_red, "white"), name = "Frequency of Shots") + geom_point(alpha = 0.35, size = 1.5, position = "jitter") + theme_minimal() + labs(title = "2015 Chicago Bulls Shot Chart", x = "Width of NBA Court (ft.)", y = "Length of NBA Half-Court (ft.)", color = "Shot Result"
+) + scale_color_manual(values = c("FALSE" = "lightgrey", "TRUE" = "black"), labels = c("FALSE" = "Missed", "TRUE" = "Made")) 
+
+p1 <- drawNBAcourt(plot_2015,full = FALSE, size = 0.9) 
+
+
+
+#PLOT 2016
+data_2016 <- bulls_pbp %>% filter(season == 2016)
+
+x_adjusted_2016 <- data_2016$coordinate_x_raw - 25
+y_adjusted_2016 <- data_2016$coordinate_y_raw - 42
+
+plot_2016 <- ggplot(data_2016, aes(x_adjusted_2016, y_adjusted_2016, color = scoring_play)) + geom_hex(binwidth = c(4,4), color = "grey", linewidth = 0.01) + coord_fixed(xlim = c(-25,25), ylim = c(-50,0)) + scale_fill_gradientn(colors = c( chicago_red, "white"), name = "Frequency of Shots") + geom_point(alpha = 0.35, size = 1.5, position = "jitter") + theme_minimal() + labs(title = "2016 Chicago Bulls Shot Chart",
+  x = "Width of NBA Court (ft.)",
+  y = "Length of NBA Half-Court (ft.)",
+  color = "Shot Result"
+) + scale_color_manual(values = c("FALSE" = "lightgrey", "TRUE" = "black"), labels = c("FALSE" = "Missed", "TRUE" = "Made")) 
+
+p2 <- drawNBAcourt(plot_2016,full = FALSE, size = 0.9)
+
+
+
+#PLOT 2017
+data_2017 <- bulls_pbp %>% filter(season == 2017)
+
+x_adjusted_2017 <- data_2017$coordinate_x_raw - 25
+y_adjusted_2017 <- data_2017$coordinate_y_raw - 42
+
+
+plot_2017 <- ggplot(data_2017, aes(x_adjusted_2017, y_adjusted_2017, color = scoring_play)) + geom_hex(binwidth = c(4,4), color = "grey", linewidth = 0.01) + coord_fixed(xlim = c(-25,25), ylim = c(-50,0)) + scale_fill_gradientn(colors = c( chicago_red, "white"), name = "Frequency of Shots") + geom_point(alpha = 0.35, size = 1.5, position = "jitter") + theme_minimal() + labs(title = "2017 Chicago Bulls Shot Chart",
+  x = "Width of NBA Court (ft.)",
+  y = "Length of NBA Half-Court (ft.)",
+  color = "Shot Result"
+) + scale_color_manual(values = c("FALSE" = "lightgrey", "TRUE" = "black"), labels = c("FALSE" = "Missed", "TRUE" = "Made")) 
+
+p3 <- drawNBAcourt(plot_2017,full = FALSE, size = 0.9)
+
+
+
+#PLOT 2018
+data_2018 <- bulls_pbp %>% filter(season == 2018)
+
+x_adjusted_2018 <- data_2018$coordinate_x_raw - 25
+y_adjusted_2018 <- data_2018$coordinate_y_raw - 42
+
+
+
+plot_2018 <- ggplot(data_2018, aes(x_adjusted_2018, y_adjusted_2018, color = scoring_play)) + geom_hex(binwidth = c(4,4), color = "grey", linewidth = 0.01) + coord_fixed(xlim = c(-25,25), ylim = c(-50,0)) + scale_fill_gradientn(colors = c( chicago_red, "white"), name = "Frequency of Shots") + geom_point(alpha = 0.35, size = 1.5, position = "jitter") + theme_minimal() + labs(title = "2018 Chicago Bulls Shot Chart",
+  x = "Width of NBA Court (ft.)",
+  y = "Length of NBA Half-Court (ft.)",
+  color = "Shot Result"
+) + scale_color_manual(values = c("FALSE" = "lightgrey", "TRUE" = "black"), labels = c("FALSE" = "Missed", "TRUE" = "Made")) 
+
+p4 <- drawNBAcourt(plot_2018,full = FALSE, size = 0.9)
+
+
+
+#PLOT 2019
+data_2019 <- bulls_pbp %>% filter(season == 2019)
+
+x_adjusted_2019 <- data_2019$coordinate_x_raw - 25
+y_adjusted_2019 <- data_2019$coordinate_y_raw - 42
+
+
+plot_2019 <- ggplot(data_2019, aes(x_adjusted_2019, y_adjusted_2019, color = scoring_play)) + geom_hex(binwidth = c(4,4), color = "grey", linewidth = 0.01) + coord_fixed(xlim = c(-25,25), ylim = c(-50,0)) + scale_fill_gradientn(colors = c( chicago_red, "white"), name = "Frequency of Shots") + geom_point(alpha = 0.35, size = 1.5, position = "jitter") + theme_minimal() + labs(title = "2019 Chicago Bulls Shot Chart",
+  x = "Width of NBA Court (ft.)",
+  y = "Length of NBA Half-Court (ft.)",
+  color = "Shot Result"
+) + scale_color_manual(values = c("FALSE" = "lightgrey", "TRUE" = "black"), labels = c("FALSE" = "Missed", "TRUE" = "Made")) 
+
+p5 <- drawNBAcourt(plot_2019,full = FALSE, size = 0.9)
+
+
+
+#PLOT 2020
+data_2020 <- bulls_pbp %>% filter(season == 2020)
+
+x_adjusted_2020 <- data_2020$coordinate_x_raw - 25
+y_adjusted_2020 <- data_2020$coordinate_y_raw - 42
+
+
+plot_2020 <- ggplot(data_2020, aes(x_adjusted_2020, y_adjusted_2020, color = scoring_play)) + geom_hex(binwidth = c(4,4), color = "grey", linewidth = 0.01) + coord_fixed(xlim = c(-25,25), ylim = c(-50,0)) + scale_fill_gradientn(colors = c( chicago_red, "white"), name = "Frequency of Shots") + geom_point(alpha = 0.35, size = 1.5, position = "jitter") + theme_minimal() + labs(title = "2020 Chicago Bulls Shot Chart",
+  x = "Width of NBA Court (ft.)",
+  y = "Length of NBA Half-Court (ft.)",
+  color = "Shot Result"
+) + scale_color_manual(values = c("FALSE" = "lightgrey", "TRUE" = "black"), labels = c("FALSE" = "Missed", "TRUE" = "Made")) 
+
+p6 <- drawNBAcourt(plot_2020,full = FALSE, size = 0.9)
+
+
+
+#PLOT 2021
+data_2021 <- bulls_pbp %>% filter(season == 2021)
+
+x_adjusted_2021 <- data_2021$coordinate_x_raw - 25
+y_adjusted_2021 <- data_2021$coordinate_y_raw - 42
+
+
+plot_2021 <- ggplot(data_2021, aes(x_adjusted_2021, y_adjusted_2021, color = scoring_play)) + geom_hex(binwidth = c(4,4), color = "grey", linewidth = 0.01) + coord_fixed(xlim = c(-25,25), ylim = c(-50,0)) + scale_fill_gradientn(colors = c( chicago_red, "white"), name = "Frequency of Shots") + geom_point(alpha = 0.35, size = 1.5, position = "jitter") + theme_minimal() + labs(title = "2021 Chicago Bulls Shot Chart",
+  x = "Width of NBA Court (ft.)",
+  y = "Length of NBA Half-Court (ft.)",
+  color = "Shot Result"
+) + scale_color_manual(values = c("FALSE" = "lightgrey", "TRUE" = "black"), labels = c("FALSE" = "Missed", "TRUE" = "Made")) 
+
+p7 <- drawNBAcourt(plot_2021,full = FALSE, size = 0.9)
+
+
+
+#PLOT 2022
+data_2022 <- bulls_pbp %>% filter(season == 2022)
+
+x_adjusted_2022 <- data_2022$coordinate_x_raw - 25
+y_adjusted_2022 <- data_2022$coordinate_y_raw - 42
+
+
+plot_2022 <- ggplot(data_2022, aes(x_adjusted_2022, y_adjusted_2022, color = scoring_play)) + geom_hex(binwidth = c(4,4), color = "grey", linewidth = 0.01) + coord_fixed(xlim = c(-25,25), ylim = c(-50,0)) + scale_fill_gradientn(colors = c( chicago_red, "white"), name = "Frequency of Shots") + geom_point(alpha = 0.35, size = 1.5, position = "jitter") + theme_minimal() + labs(title = "2022 Chicago Bulls Shot Chart",
+  x = "Width of NBA Court (ft.)",
+  y = "Length of NBA Half-Court (ft.)",
+  color = "Shot Result"
+) + scale_color_manual(values = c("FALSE" = "lightgrey", "TRUE" = "black"), labels = c("FALSE" = "Missed", "TRUE" = "Made")) 
+
+p8 <- drawNBAcourt(plot_2022,full = FALSE, size = 0.9)
+
+
+
+#PLOT 2023
+data_2023 <- bulls_pbp %>% filter(season == 2023)
+
+x_adjusted_2023 <- data_2023$coordinate_x_raw - 25
+y_adjusted_2023 <- data_2023$coordinate_y_raw - 42
+
+
+plot_2023 <- ggplot(data_2023, aes(x_adjusted_2023, y_adjusted_2023, color = scoring_play)) + geom_hex(binwidth = c(4,4), color = "grey", linewidth = 0.01) + coord_fixed(xlim = c(-25,25), ylim = c(-50,0)) + scale_fill_gradientn(colors = c( chicago_red, "white"), name = "Frequency of Shots") + geom_point(alpha = 0.35, size = 1.5, position = "jitter") + theme_minimal() + labs(title = "2023 Chicago Bulls Shot Chart",
+  x = "Width of NBA Court (ft.)",
+  y = "Length of NBA Half-Court (ft.)",
+  color = "Shot Result"
+) + scale_color_manual(values = c("FALSE" = "lightgrey", "TRUE" = "black"), labels = c("FALSE" = "Missed", "TRUE" = "Made")) 
+
+p9 <- drawNBAcourt(plot_2023,full = FALSE, size = 0.9)
+
+
+
+#PLOT 2024
+data_2024 <- bulls_pbp %>% filter(season == 2024)
+
+x_adjusted_2024 <- data_2024$coordinate_x_raw - 25
+y_adjusted_2024 <- data_2024$coordinate_y_raw - 42
+
+
+plot_2024 <- ggplot(data_2024, aes(x_adjusted_2024, y_adjusted_2024, color = scoring_play)) +
+  geom_hex(binwidth = c(4,4), color = "grey", linewidth = 0.01, alpha = 0.5) + coord_fixed(xlim = c(-25,25), ylim = c(-50,0)) + 
+  scale_fill_gradientn(colors = c( chicago_red, "white"), name = "Frequency of Shots") + geom_point(alpha = 0.35, size = 1.5, position = "jitter") + 
+  theme_minimal() + labs(title = "2024 Chicago Bulls Shot Chart",
+    x = "Width of NBA Court (ft.)",
+    y = "Length of NBA Half-Court (ft.)",
+    color = "Shot Result"
+) + 
+  scale_color_manual(values = c("FALSE" = "lightgrey", "TRUE" = "black"), labels = c("FALSE" = "Missed", "TRUE" = "Made"))
+
+p10 <- drawNBAcourt(plot_2024,full = FALSE, size = 0.9)
+
+```
+
+## Main Findings
+
+The main findings of the 2014-2024 shot charts are as follows:
+
+1.  A three-foot wide dead-zone in shooting occurs on the inside of the 3-point arc, with limited frequency of shots being taken and made (this can be seen more clearly in an individual season's graphic and will be explored more in Deeper Dive section).
+    -   This implies that the confidence of Chicago Bulls players in taking a shot decreases as they move away from the hoop until they reach the outside of the three-point arc.
+2.  Across all eleven shot charts, shot frequency remains low in the zone surrounding or on the half-court line, with both shot location and shot results in the zone varying significantly across seasons.
+    -   This implies general variability in Chicago Bulls players' location preferences and skills in taking shots in the half-court zone throughout the entire team.
+3.  A four-foot wide zone on the 3-point arc progressively becomes the second most common place for players to take shots, apart from the free throw line, with frequencies steadily increasing over the eleven seasons.
+    -   This implies that Chicago Bulls players' confidence in and utilization of shooting from the 3-point arc was gradually incorporated into offensive plays over time.
+
+## Deeper Dive into Findings
+
+1.  Three-Foot Wide Dead Zone:
+
+```{r dead_zone, echo = FALSE}
+#filters data for 2023 season only to create singular graphic
+data_2023 <- bulls_pbp %>% filter(season == 2023)
+
+shot_chart_function(data_2023)
+```
+
+Within this singular graphic, it is much easier to see the strip of red that lies just below the 3-point arc and spans about three-feet wide. In this strip, there appears to be a solid distribution of both made and missed shots, indicating that while the location holds no particular advantage or disadvantage geographically, it is a very unpopular region to shoot from. The primary answer for this zone, in fact, lies in viewing this shot chart from the perspective of an active game, where defense is present and players are exposed to more obstacles for shooting.
+
+When thinking about this shot chart actively, it is then easy to see that this red region across the eleven seasons reflects Chicago Bulls players limited confidence in shooting when faced with defense from the other team. Given that defensive plays typically revolve around the 3-point arc, it can be deduced that in the face of these defensive plays, offensive Chicago Bulls players lack both the confidence to shoot but not necessarily the skills, as shots taken within that region across the eleven seasons showed an even spread of made and missed results.
+
+2.  Shot Frequency in Half-Court Region
+
+Surprisingly, across the eleven shot charts, the frequency and location of half-court shots remained fairly consistent across all Chicago Bulls players. While it could have been inferred that as individual players played for longer in the Chicago Bulls, or as coaching styles and offensive plays evolved over the eleven seasons, that the frequency of these long-distance shots would decrease as strategy improved, each shot chart shows numerous hexes within the half-court region, indicating that a significant amount of shots occurred within those four-foot regions during each season.
+
+In terms of geographical location, as the frequency of half-court shots remained stable, the next logical conclusion that could have been drawn was that the Chicago Bulls developed some strategy that involved half-court shots in order to take advantage of players' shooting skills or confuse the defense, but this was also not the case. Instead, across eleven-seasons worth of shooting data, the locations of shots taken varied greatly, with no single pattern emerging. While it would be irrational to think that in active game play, a player would be able to get to a very specific location to shoot, not even a general location or side of the court was used as a strategy for half-court shots.
+
+3.   Confidence in 3-Point Shots
+
+Perhaps the most obvious change in the 2014-2024 shot charts is the change in shot frequency and made-shots across the eleven seasons, with both categories increasing steadily. This shift can most clearly be seen when comparing the shot charts of 2014 and 2015 to 2023 and 2024, where both the bulk of shots and the amount of black-points (made-shots) increases significantly, especially around the (0,-17) mark. It is hard to find explanations to where exactly this increase came from, but an indication of better coaching techniques, increase in Chicago Bulls players' skills, or an increase in confidence as the sport gained popularity are possible reasons.
+
+This increase in overall frequency and percentage of made-shots, while showing a steady increase over the eleven seasons, does show a bit of a plateau, however, with the shot charts' 3-point arc region from the 2023 and 2024 season appearing to be very similar in both 3-point shot distribution and scoring shots.
+
+## Above and Beyond: Exploring a 4-point Shot
+
+Using the shot chart visuals from above, as well as other information from the Chicago Bulls' play-by-play data, it is possible to find the best location for a 4-point arc if, in theory, it was added to the rules and structure of NBA games and courts.
+
+**Graphic Exploration: Visualizing a 4-point Arc from Shot Frequency and Results**
+
+A logical approach to this theoretical arc can come from analyzing the shot frequencies and shots made from a purely visual perspective. To do this, we can start by looking more into detail at a shot chart from the 2022 season that only shows made shots.
+
+```{r made_2022, warning = FALSE, echo = FALSE, eval = FALSE}
+
+#produces graphic only 2014 season with only made-shots shown
+
+#PLOT 2022
+data_2022 <- bulls_pbp %>% filter(season == 2022)
+
+x_adjusted_2022 <- data_2022$coordinate_x_raw - 25
+y_adjusted_2022 <- data_2022$coordinate_y_raw - 42
+
+
+plot_2022 <- ggplot(data_2022, aes(x_adjusted_2022, y_adjusted_2022, color = scoring_play)) + geom_hex(binwidth = c(4,4), color = "grey", linewidth = 0.01) + coord_fixed(xlim = c(-25,25), ylim = c(-50,0)) + scale_fill_gradientn(colors = c( chicago_red, "white"), name = "Frequency of Shots") + geom_point(alpha = 0.35, size = 1, position = "jitter") + theme_minimal() + labs(title = "2022 Chicago Bulls Shot Chart",
+  x = "Width of NBA Court (ft.)",
+  y = "Length of NBA Half-Court (ft.)",
+  color = "Shot Result"
+) + scale_color_manual(values = c("FALSE" = NA, "TRUE" = "black"), labels = c("FALSE" = "Missed", "TRUE" = "Made")) 
+
+drawNBAcourt(plot_2022,full = FALSE, size = 0.9)
+
+
+```
+
+As can be seen in the graphic, the primary ring of made shots can be seen in and around the 2-point and within 4-6 ft. of the outside of the 3-point arc. It can also be seen that the frequency of shots, compared to the 2-point arc and the hoop, is also significantly lower on the outside of this 4-6 ft. region. Therefore, through looking at the graphic, a logical place to put a 4-point arc could be in the middle of this region, essentially framing the lower-half of this cluster-region between the 3-point arc and the 4-point arc. At this location, not only would there be greater incentive to shoot further away from the 3-point line, the large clusters of made-shots within the framed region also indicate that the chance of making the shot would still be reasonable.
+
+In more specific terms, this would place the 4-point arc around 4 ft higher than the 3-point arc, with its top-center laying at (0,-16) on the graphic, or around 28 ft. from the hoop.
+
+**Data Exploration: Calculating Location of 4-point Arc on Shot Proportions**
+
+Alongside a logical approach to where the 4-point arc could be located if added to the NBA court rules, a more data-driven approach can also be taken by analyzing the expected value of points that would be scored within the 4-point arc on (0,-12) described above. As the shot charts show consistently high frequencies of shots taken in the center of the court, or along the x = 0 line in the graphic, it is then possible compare expected values of the three arcs by analyzing the expected value for straight shots. More specifically, by looking at shots taken less than 24 ft from the hoop, between 24 to 28 ft from the hoop, and greater than 28 ft from the hoop straight on, the expected number of points from the 2 and 3-point regions can be compared to the 4-point arc to see its compatibility.
+
+```{r four_point_arc, eval = FALSE, echo = FALSE}
+
+#NOTE: for clarity, I will be using the original coordinates provided by the bull_pbp without adjustments, as the hoop centered on (0,0) makes it easier to find 2, 3, and 4-point shots
+
+#NOTE: results repeated manually in report
+
+#pulls only shots taken less than 24 ft from hoop on x = 0 line
+two_point_shots <- bulls_pbp %>%     filter(coordinate_y_raw < 24)
+                                 
+#finds probability of two_point_shots that were made
+total_two_point <- nrow(two_point_shots)
+
+made_two_point <- two_point_shots %>% filter(scoring_play) 
+
+total_two_point_made <- nrow(made_two_point)
+
+prob_two_point <- total_two_point_made/total_two_point
+
+#calculates expected value of points for 2-point (less than 24 ft) shots
+ev_two_point <- prob_two_point * 2
+
+
+#pulls only shots taken between 24 ft and 28 ft from hoop on x = 0 line
+three_point_shots <- bulls_pbp %>%     filter(coordinate_y_raw >= 24 & coordinate_y_raw <= 28)
+
+#finds probability of three_point_shots that were made
+total_three_point <- nrow(three_point_shots)
+
+made_three_point <- three_point_shots %>% filter(scoring_play) 
+
+total_three_point_made <- nrow(made_three_point)
+
+prob_three_point <- total_three_point_made/total_three_point
+
+#calculates expected value of points for 3-point (between 24 to 28 ft) shots
+ev_three_point <- prob_three_point * 3
+
+
+#pulls only shots taken more than 28 ft from hoop on x = 0 line
+four_point_shots <- bulls_pbp %>%     filter(coordinate_y_raw > 28 )
+
+#finds probability of four_point_shots that were made
+total_four_point <- nrow(four_point_shots)
+
+made_four_point <- four_point_shots %>% filter(scoring_play) 
+
+total_four_point_made <- nrow(made_four_point)
+
+prob_four_point <- total_four_point_made/total_four_point
+
+#calculates expected value of points for 4-point (greater than 28 ft) shots
+ev_four_point <- prob_four_point * 4
+
+#prints expected value of points for each 2, 3, and 4-point shots
+ev_two_point
+ev_three_point
+ev_four_point
+```
+
+The results of this analysis show a fairly even expected value of points, with:
+
+-   2-point shot expected value: 1.07 points
+
+-   3-point shot expected value: 1.03 points
+
+-   4-point shot expected value: 0.58 points
+
+While this shows that the location of the 4-point arc through the (0, -16) spot on the graphic could still work and produce some points for the player shooting, it indicates that the arc's expected value would be more similar to the others if it instead rewarded 5 or even 6-points when a shot was made from its region, not just 4. This could not only increase a player's incentive to shoot from this region, but properly reward a basket made from a distance of over 28 ft away.
